@@ -1,0 +1,31 @@
+name: Deploy to AWS Lightsail
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd ${{ secrets.PROJECT_PATH }}
+            git pull origin main
+            
+            # Reconstruction des conteneurs si nécessaire
+            docker compose up -d --build
+            
+            # Exécution des commandes Laravel internes
+            docker exec travel-planner-app composer install --no-dev --optimize-autoloader
+            docker exec travel-planner-app php artisan migrate --force
+            docker exec travel-planner-app php artisan optimize
+            docker exec travel-planner-app php artisan view:cache
